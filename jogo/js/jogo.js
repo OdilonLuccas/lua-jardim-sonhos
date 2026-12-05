@@ -35,11 +35,46 @@
     IMG[n.replace(/\.(png|jpg)$/, '')] = im;
   });
 
+  // folhas de animação geradas por ferramentas/animar.py
+  const ANIM = window.ANIM || {};
+  const ANIM_IMG = {};
+  Object.keys(ANIM).forEach(k => {
+    const im = new Image();
+    im.onload = im.onerror = () => { carregadas++; };
+    im.src = BASE + ANIM[k].arquivo;
+    ANIM_IMG[k] = im;
+  });
+  const TOTAL_IMG = NOMES_IMG.length + Object.keys(ANIM).length;
+  // imagem parada -> [folha de animação, animação padrão, quadros por segundo]
+  const ANIMADA = {
+    lua_pe: ['lua', 'parada', 6], lua_aponta: ['lua_aponta', 'aponta', 12], lua_dorme: ['lua_dorme', 'dorme', 4],
+    lua_abraco: ['lua_abraco', 'abraco', 5], faisca_voa: ['faisca', 'voa', 16], mosgo_anda: ['mosgo', 'anda', 7],
+    mosgo_feliz: ['mosgo_feliz', 'feliz', 7], mosgo_dorme: ['mosgo_dorme', 'dorme', 3], triluz_corre: ['triluz', 'corre', 12],
+    triluz_senta: ['triluz_senta', 'senta', 6], triluz_dorme: ['triluz_dorme', 'dorme', 3],
+    semente_folha: ['semente_folha', 'pula', 6], semente_pedra: ['semente_pedra', 'pula', 6], semente_tronco: ['semente_tronco', 'pula', 6],
+  };
+
   function desenharImg(nome, x, y, altura, opts) {
-    // desenha a imagem com os pés (base) em x,y
+    // desenha a imagem com os pés (base) em x,y — animada quando existe animação
+    opts = opts || {};
+    const an = ANIMADA[nome];
+    if (an && ANIM[an[0]] && ANIM_IMG[an[0]].width) {
+      const m = ANIM[an[0]], a = m.anims[opts.anim || an[1]];
+      const q = opts.q !== undefined ? opts.q : (tempo + (opts.fase || 0)) * (opts.fps || an[2]);
+      const k = a.ini + ((Math.floor(q) % a.n) + a.n) % a.n;
+      const sc = altura / m.origH, padO = m.pad / m.escala;
+      const dw = m.w / m.escala * sc, dh = m.h / m.escala * sc;
+      c.save();
+      c.translate(x, y);
+      if (opts.rot) c.rotate(opts.rot);
+      c.scale((opts.virar ? -1 : 1) * (opts.sx || 1), opts.sy || 1);
+      if (opts.alfa !== undefined) c.globalAlpha = opts.alfa;
+      c.drawImage(ANIM_IMG[an[0]], k * m.w, 0, m.w, m.h, -dw / 2, -(padO + m.origH) * sc, dw, dh);
+      c.restore();
+      return;
+    }
     const im = IMG[nome];
     if (!im || !im.width) return;
-    opts = opts || {};
     const s = altura / im.height;
     const w = im.width * s;
     c.save();
@@ -217,6 +252,15 @@
     J.flores.forEach(f => {
       if (f.cresce) { f.plat = { id: 'flor', x: f.x - 58, y: f.y - 56, w: 116, tipo: 'flor', alfa: 0, dx: 0, dy: 0 }; J.plats.push(f.plat); }
     });
+    // onde cada sementinha está apoiada (chão = pedra/tronco/folha; no ar = folha flutuante)
+    J.sementes.forEach(s => {
+      let base = null, noChao = false;
+      J.chao.forEach(b => { if (s.x > b.x + 10 && s.x < b.x + b.w - 10 && b.y >= s.y && b.y - s.y < 90 && (base === null || b.y < base)) { base = b.y; noChao = true; } });
+      J.plats.forEach(p => { if (!p.mov && p.tipo !== 'mosgo' && p.tipo !== 'flor' && s.x > p.x + 6 && s.x < p.x + p.w - 6 && p.y >= s.y && p.y - s.y < 90 && (base === null || p.y < base)) { base = p.y; noChao = false; } });
+      s.base = base;
+      s.var = (base !== null && noChao) ? ['semente_pedra', 'semente_tronco', 'semente_folha'][s.i % 3] : 'semente_folha';
+    });
+    J.plantas = Natureza.espalhar(F, J);
     parts = [];
     cena = 'jogo';
     pausa = null;
@@ -533,7 +577,7 @@
         const r = n.rio;
         if (n.estado === 'acordando' && n.t > 1.3) { n.estado = 'indo'; }
         if (n.estado === 'indo') {
-          n.x = Math.min(r.a, n.x + 110 * dt); n.dir = 1;
+          n.x = Math.min(r.a, n.x + 110 * dt); n.dir = 1; n.passo = (n.passo || 0) + 110 * dt / 9;
           if (n.x >= r.a) { n.estado = 'barco'; n.plat.alfa = 1; }
         }
         if (n.estado === 'barco') {
@@ -545,7 +589,7 @@
           const vel = montada ? 130 : 220;
           const ant = n.x;
           if (Math.abs(alvo - n.x) > 1) n.x += Math.sign(alvo - n.x) * Math.min(Math.abs(alvo - n.x), vel * dt);
-          if (n.x !== ant) n.dir = Math.sign(n.x - ant);
+          if (n.x !== ant) { n.dir = Math.sign(n.x - ant); n.passo = (n.passo || 0) + Math.abs(n.x - ant) / 9; }
           const yAnt = n.plat.y;
           n.plat.y = r.topo + Math.sin(n.t * 2) * 3;
           n.plat.dx = n.x - 80 - n.plat.x; n.plat.x = n.x - 80;
@@ -583,6 +627,7 @@
 
     // fundo do mundo da fase 4: brilho distante da casa
     for (const b of J.chao) if (b.x < cx + W + 50 && b.x + b.w > cx - 50) Arte.chao(c, b, tema, F.altura);
+    for (const pl of J.plantas.fundo) if (pl.x > cx - 80 && pl.x < cx + W + 80) Natureza.desenharPlanta(c, pl, tema, t, L.x);
 
     for (const cp of J.cps) Arte.checkpoint(c, cp, t);
     Arte.objetivo(c, J.obj, t, objetivoPronto());
@@ -601,8 +646,8 @@
     for (const f of J.flores) Arte.flor(c, f, t);
     for (const s of J.estrelinhas) if (!s.pega) Arte.estrelinha(c, s.x, s.y, t);
     for (const s of J.sementes) {
-      if (!s.pega) Arte.semente(c, s.x, s.y, t);
-      else if (s.anim < 1) Arte.semente(c, s.x, s.y - s.anim * 60, t, 1 + s.anim * 0.4, 1 - s.anim);
+      if (!s.pega) desenharSemente(s, t, 0, 1);
+      else if (s.anim < 1) desenharSemente(s, t, -s.anim * 70, 1 - s.anim);
     }
 
     // NPCs
@@ -613,6 +658,9 @@
 
     // Faísca
     desenharFaisca(t);
+
+    // capim na frente (dá profundidade)
+    for (const pl of J.plantas.frente) if (pl.x > cx - 60 && pl.x < cx + W + 60) Natureza.desenharPlanta(c, pl, tema, t, L.x);
 
     // água por cima (só nos buracos entre os pedaços de chão)
     if (F.agua) {
@@ -673,6 +721,16 @@
     }
   }
 
+  const SEM_ALT = { semente_folha: [74, 0.36], semente_pedra: [56, 0.25], semente_tronco: [72, 0.45] };
+  function desenharSemente(s, t, dy, alfa) {
+    const [alt, cx] = SEM_ALT[s.var], m = ANIM[s.var];
+    const w = m ? m.origW * alt / m.origH : 0;
+    const flutua = s.base === null;
+    const by = (flutua ? s.y + 34 + Math.sin(t * 2 + s.x) * 6 : s.base + 3) + dy;
+    Arte.halo(c, s.x, by - alt * 0.55, 70, 'rgba(255,240,180,0.9)', 0.35 * alfa);
+    desenharImg(s.var, s.x + (0.5 - cx) * w, by, alt, { alfa, fase: s.i * 0.37, rot: flutua ? Math.sin(t * 1.6 + s.x) * 0.06 : 0 });
+  }
+
   function desenharLua(L, t) {
     // pequena sombra
     if (L.chao && L.estado !== 'volta') {
@@ -688,22 +746,23 @@
     }
     if (L.estado === 'acordando') {
       const k = 1 - L.acordaT / 1.1;
-      desenharImg('lua_pe', L.x, L.y + 6, 126, { sy: 0.85 + 0.15 * Math.min(1, k * 2), rot: Math.sin(k * 12) * 0.05 });
+      desenharImg('lua_pe', L.x, L.y + 6, 126, { anim: 'flutua', fps: 10, sy: 0.85 + 0.15 * Math.min(1, k * 2), rot: Math.sin(k * 12) * 0.05 });
       return;
     }
     if (L.aponta > 0 && L.chao) {
       desenharImg('lua_aponta', L.x, L.y + 6, 112, { virar: L.dir > 0 });
     } else {
-      let rot = 0, sx = 1, sy = 1, bob = 0;
+      let rot = 0, sx = 1, sy = 1, bob = 0, anim = 'parada', q;
       if (L.chao) {
-        if (Math.abs(L.vx) > 20) { bob = Math.abs(Math.sin(L.passo)) * 5; rot = Math.sin(L.passo) * 0.06; }
-        else { sy = 1 + Math.sin(t * 2.5) * 0.012; }
+        if (Math.abs(L.vx) > 20) { anim = 'anda'; q = L.passo / TAU * 8; bob = Math.abs(Math.sin(L.passo)) * 2; rot = Math.sin(L.passo) * 0.03; }
         if (L.pouso > 0) { sy = 1 - L.pouso * 0.8; sx = 1 + L.pouso * 0.6; }
       } else {
-        rot = Math.max(-0.15, Math.min(0.15, L.vx / 2000)) + (L.flutuando ? Math.sin(t * 6) * 0.05 : 0);
-        if (L.vy < -200) { sy = 1.06; sx = 0.95; }
+        rot = Math.max(-0.12, Math.min(0.12, L.vx / 2200));
+        if (L.flutuando) { anim = 'flutua'; rot += Math.sin(t * 5) * 0.04; }
+        else if (L.vy < 0) { anim = 'pulo'; if (L.vy < -200) { sy = 1.05; sx = 0.96; } }
+        else anim = 'cai';
       }
-      desenharImg('lua_pe', L.x, L.y + 6 - bob, 126, { virar: L.dir < 0, rot, sx, sy });
+      desenharImg('lua_pe', L.x, L.y + 6 - bob, 126, { virar: L.dir < 0, rot, sx, sy, anim, q, fps: anim === 'flutua' ? 10 : 6 });
     }
     // presentes que a Lua já ganhou aparecem nela
     const temCoroa = completou(2) || J.F.id > 2;
@@ -714,7 +773,7 @@
   function desenharFaisca(t) {
     const fa = J.faisca;
     if (fa.dorme) {
-      desenharImg('faisca_voa', fa.x, fa.y + 32, 70, { rot: Math.sin(t) * 0.05 });
+      desenharImg('faisca_voa', fa.x, fa.y + 32, 70, { rot: Math.sin(t) * 0.05, q: 0, sy: 1 + Math.sin(t * 1.5) * 0.03 });
       Arte.halo(c, fa.x, fa.y, 80, 'rgba(255,240,160,0.9)', 0.3 + Math.sin(t * 2) * 0.1);
       c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = 'bold 20px Georgia';
       c.fillText('z', fa.x + 30, fa.y - 40 - (t * 12 % 16));
@@ -722,7 +781,7 @@
     }
     Arte.halo(c, fa.x, fa.y + 10, 110, 'rgba(255,240,150,0.95)', 0.5 + Math.sin(t * 4) * 0.08);
     const virar = (J.lua.x < fa.x);
-    desenharImg('faisca_voa', fa.x, fa.y + 38, 76, { virar, rot: Math.sin(t * 5) * 0.08, sy: 1 + Math.sin(t * 12) * 0.03 });
+    desenharImg('faisca_voa', fa.x, fa.y + 38, 76, { virar, rot: Math.sin(t * 3) * 0.06 });
   }
 
   function desenharNpc(n, t) {
@@ -738,9 +797,9 @@
         const r = n.rio;
         const k = Math.max(0, Math.min(1, (n.x - 1950) / (r.a - 1950)));
         const yb = n.y + 10 + k * (r.topo - 20 + 190 - (n.y + 10));
-        desenharImg('mosgo_anda', n.x, yb, 175 + k * 15, { rot: Math.sin(t * 5) * 0.02 });
+        desenharImg('mosgo_anda', n.x, yb, 175 + k * 15, { q: n.passo || 0 });
       } else {
-        desenharImg('mosgo_anda', n.x, n.plat.y - 20 + 190, 190, { virar: n.dir < 0, rot: Math.sin(t * 2) * 0.02 });
+        desenharImg('mosgo_anda', n.x, n.plat.y - 20 + 190, 190, { virar: n.dir < 0, q: n.passo || 0 });
       }
     } else if (n.quem === 'triluz') {
       Arte.halo(c, n.x, n.y - 40, 120, 'rgba(255,240,170,0.95)', 0.55);
@@ -749,7 +808,7 @@
         desenharImg('triluz_dorme', n.x, n.y + 6, 80);
         c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = 'bold 20px Georgia'; c.fillText('z', n.x + 40, n.y - 70 - (t * 12 % 16));
       } else if (n.estado === 'corre') desenharImg('triluz_corre', n.x, n.y + 4, 72, { virar: n.dir < 0, rot: Math.sin(t * 12) * 0.05 });
-      else desenharImg('triluz_senta', n.x, n.y + 4, 105, { virar: J.lua.x < n.x });
+      else desenharImg('triluz_senta', n.x, n.y + 4, 105, { virar: J.lua.x < n.x, fase: n.x * 0.01 });
     }
   }
 
@@ -1106,9 +1165,9 @@
       c.fillStyle = '#fff8e8'; c.font = 'italic 32px Georgia, serif'; c.textAlign = 'center';
       c.fillText('Carregando o jardim... 🌸', W / 2, H / 2 - 20);
       c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(W / 2 - 200, H / 2 + 10, 400, 14);
-      c.fillStyle = '#ffd1e0'; c.fillRect(W / 2 - 200, H / 2 + 10, 400 * carregadas / NOMES_IMG.length, 14);
+      c.fillStyle = '#ffd1e0'; c.fillRect(W / 2 - 200, H / 2 + 10, 400 * carregadas / TOTAL_IMG, 14);
       c.textAlign = 'left';
-      if (carregadas >= NOMES_IMG.length) { cena = 'titulo'; Som.musica('titulo'); }
+      if (carregadas >= TOTAL_IMG) { cena = 'titulo'; Som.musica('titulo'); }
     } else if (cena === 'titulo') {
       atualizarTitulo(); desenharTitulo();
     } else if (cena === 'mapa') {
@@ -1141,7 +1200,7 @@
   const q = new URLSearchParams(location.search);
   if (q.get('fase')) {
     const id = Math.max(1, Math.min(4, parseInt(q.get('fase'), 10) || 1));
-    const espera = setInterval(() => { if (carregadas >= NOMES_IMG.length) { clearInterval(espera); iniciarFase(id); } }, 50);
+    const espera = setInterval(() => { if (carregadas >= TOTAL_IMG) { clearInterval(espera); iniciarFase(id); } }, 50);
   }
   window.__jogo = { estado: () => ({ cena, J, prog }) };
 })();
