@@ -24,7 +24,7 @@
   // ------------------------------------------------------------------
   // (Lua andando, Faísca, Mosgo andando e Triluz são bonecos articulados: veja bonecos.js)
   const NOMES_IMG = ['capa.jpg', 'mapa.jpg', 'lua_aponta.png', 'lua_abraco.png', 'lua_dorme.png',
-    'mosgo_feliz.png', 'mosgo_dorme.png', 'triluz_dorme.png', 'semente_vaso.png', 'lua_anda.png',
+    'mosgo_feliz.png', 'mosgo_dorme.png', 'triluz_dorme.png', 'semente_vaso.png', 'lua_anda.png', 'lua_parada.png',
     'semente_folha.png', 'semente_pedra.png', 'semente_tronco.png'];
   const IMG = {};
   let carregadas = 0;
@@ -760,8 +760,9 @@
     // a Lua desenhada andando olha para a direita: vira quando ela vai para a esquerda
     // quadros: 0 = parada, 1..6 = passos, 3 = joelho para cima, 5 = pernas abertas, 7 = parada
     const virar = L.dir < 0, ALT = 132;
-    let q = 0, rot = 0, sx = 1, sy = 1, dy = 0;
+    let q = 0, rot = 0, sx = 1, sy = 1, dy = 0, folha = 'lua_anda';
     if (L.estado === 'acordando') {
+      folha = 'lua_parada';
       const k = Math.min(1, 1 - L.acordaT / 1.1);      // espreguiça: estica e volta
       sy = 1 + Math.sin(k * Math.PI) * 0.06; sx = 1 - Math.sin(k * Math.PI) * 0.03;
     } else if (L.aponta > 0 && L.chao) {
@@ -770,7 +771,11 @@
       if (Math.abs(L.vx) > 20) {
         q = 1 + Math.floor(L.passo / TAU * 6) % 6;
       } else {
-        sy = 1 + Math.sin(t * 2.2) * 0.008;              // respirando
+        // parada: respira devagar e pisca de vez em quando (quadros de lua_parada)
+        folha = 'lua_parada';
+        const ciclo = (t + 1.3) % 4.2;
+        q = (ciclo > 3.9 && ciclo < 4.08) ? 3 : 0;
+        sy = 1 + Math.sin(t * 2.2) * 0.008;
       }
       if (L.pouso > 0) { sy *= 1 - L.pouso * 0.6; sx = 1 + L.pouso * 0.45; }
     } else {
@@ -780,7 +785,7 @@
       else q = 5;
     }
     if (q < 0) desenharImg('lua_aponta', L.x, L.y + 6, 112, { virar: L.dir > 0 });
-    else desenharQuadro('lua_anda', q, L.x, L.y + 3 + dy, ALT, { virar, rot, sx, sy });
+    else desenharQuadro(folha, q, L.x, L.y + 3 + dy, ALT, { virar, rot, sx, sy });
     // presentes que a Lua já ganhou aparecem nela
     const temCoroa = completou(2) || J.F.id > 2;
     if (temCoroa && !(L.aponta > 0 && L.chao)) Arte.presente(c, 'coroa', L.x + L.dir * 4, L.y - 112, t, 0.28);

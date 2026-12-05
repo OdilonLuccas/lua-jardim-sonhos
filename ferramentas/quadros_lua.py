@@ -14,6 +14,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLHAS = {
     # nome: (arquivo, número de quadros)
     'lua_anda': ('assets/sprites/Lua/Lua andando.png', 8),
+    'lua_parada': ('assets/sprites/Lua/Lua parada.png', 4),
 }
 ALTURA = 300  # altura de cada quadro no jogo (pixels da imagem)
 
