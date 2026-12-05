@@ -24,7 +24,7 @@
   // ------------------------------------------------------------------
   // (Lua andando, Faísca, Mosgo andando e Triluz são bonecos articulados: veja bonecos.js)
   const NOMES_IMG = ['capa.jpg', 'mapa.jpg', 'lua_aponta.png', 'lua_abraco.png', 'lua_dorme.png',
-    'mosgo_feliz.png', 'mosgo_dorme.png', 'triluz_dorme.png', 'semente_vaso.png',
+    'mosgo_feliz.png', 'mosgo_dorme.png', 'triluz_dorme.png', 'semente_vaso.png', 'lua_anda.png',
     'semente_folha.png', 'semente_pedra.png', 'semente_tronco.png'];
   const IMG = {};
   let carregadas = 0;
@@ -53,6 +53,22 @@
     c.scale((opts.virar ? -1 : 1) * (opts.sx || 1), opts.sy || 1);
     if (opts.alfa !== undefined) c.globalAlpha = opts.alfa;
     c.drawImage(im, -w / 2, -altura, w, altura);
+    c.restore();
+  }
+
+  // desenha um quadro de uma folha desenhada (ex.: a Lua andando), com a cabeça em x e os pés em y
+  function desenharQuadro(nome, i, x, y, altura, opts) {
+    opts = opts || {};
+    const m = (window.QUADROS || {})[nome], im = IMG[nome];
+    if (!m || !im || !im.width) return;
+    const s = altura / m.h;
+    c.save();
+    c.translate(x, y);
+    if (opts.rot) c.rotate(opts.rot);
+    c.scale((opts.virar ? -1 : 1) * (opts.sx || 1) * s, (opts.sy || 1) * s);
+    if (opts.alfa !== undefined) c.globalAlpha *= opts.alfa;
+    const k = ((i % m.n) + m.n) % m.n;
+    c.drawImage(im, k * m.w, 0, m.w, m.h, -m.cx, -m.pesY, m.w, m.h);
     c.restore();
   }
 
@@ -741,25 +757,29 @@
       c.font = 'bold 22px Georgia'; c.fillText('z', L.x + 40, L.y - 80 - (t * 12 % 16)); c.font = 'bold 16px Georgia'; c.fillText('z', L.x + 56, L.y - 100 - (t * 9 % 12));
       return;
     }
-    // a arte da Lua olha para a esquerda: vira quando ela vai para a direita
-    const virar = L.dir > 0;
+    // a Lua desenhada andando olha para a direita: vira quando ela vai para a esquerda
+    // quadros: 0 = parada, 1..6 = passos, 3 = joelho para cima, 5 = pernas abertas, 7 = parada
+    const virar = L.dir < 0, ALT = 132;
+    let q = 0, rot = 0, sx = 1, sy = 1, dy = 0;
     if (L.estado === 'acordando') {
-      boneco('lua', 'acorda', L.x, L.y + 6, 126, { virar }, L, { k: Math.min(1, 1 - L.acordaT / 1.1) });
+      const k = Math.min(1, 1 - L.acordaT / 1.1);      // espreguiça: estica e volta
+      sy = 1 + Math.sin(k * Math.PI) * 0.06; sx = 1 - Math.sin(k * Math.PI) * 0.03;
     } else if (L.aponta > 0 && L.chao) {
-      boneco('lua', 'aponta', L.x, L.y + 6, 126, { virar }, L);
-    } else {
-      let est = 'parada', rot = 0, sx = 1, sy = 1, info;
-      if (L.chao) {
-        if (Math.abs(L.vx) > 20) { est = 'anda'; info = { passo: L.passo, k: Math.min(1, Math.abs(L.vx) / 250) }; }
-        if (L.pouso > 0) { sy = 1 - L.pouso * 0.8; sx = 1 + L.pouso * 0.6; }
+      q = 7; sy = 1.02;
+    } else if (L.chao) {
+      if (Math.abs(L.vx) > 20) {
+        q = 1 + Math.floor(L.passo / TAU * 6) % 6;
       } else {
-        rot = Math.max(-0.1, Math.min(0.1, L.vx / 2600));
-        if (L.flutuando) est = 'flutua';
-        else if (L.vy < 0) { est = 'pulo'; if (L.vy < -200) { sy = 1.04; sx = 0.97; } }
-        else est = 'cai';
+        sy = 1 + Math.sin(t * 2.2) * 0.008;              // respirando
       }
-      boneco('lua', est, L.x, L.y + 6, 126, { virar, rot, sx, sy }, L, info);
+      if (L.pouso > 0) { sy *= 1 - L.pouso * 0.6; sx = 1 + L.pouso * 0.45; }
+    } else {
+      rot = Math.max(-0.08, Math.min(0.08, L.vx / 3200));
+      if (L.flutuando) { q = 3; dy = Math.sin(t * 4) * 2; rot += Math.sin(t * 3) * 0.03; }
+      else if (L.vy < 0) { q = 3; if (L.vy < -200) { sy = 1.04; sx = 0.97; } }
+      else q = 5;
     }
+    desenharQuadro('lua_anda', q, L.x, L.y + 3 + dy, ALT, { virar, rot, sx, sy });
     // presentes que a Lua já ganhou aparecem nela
     const temCoroa = completou(2) || J.F.id > 2;
     if (temCoroa && !(L.aponta > 0 && L.chao)) Arte.presente(c, 'coroa', L.x + L.dir * 4, L.y - 112, t, 0.28);
@@ -1028,7 +1048,7 @@
     });
     // Lua no mapa
     const n = NOS[mapaSel - 1];
-    boneco('lua', 'parada', n.x + 44, n.y + 6, 80);
+    desenharQuadro('lua_anda', 1 + Math.floor(tempo * 7) % 6, n.x + 44, n.y + 4, 84);
     boneco('faisca', 'voa', n.x - 44, n.y - 30 + Math.sin(tempo * 2) * 8, 42);
     // topo
     c.fillStyle = 'rgba(255,255,255,0.8)'; Arte.arredondado(c, 20, 20, 170, 50, 25); c.fill();

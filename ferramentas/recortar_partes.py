@@ -28,35 +28,6 @@ SAIDA = os.path.join(IMG, 'partes')
 #   A parte 'corpo' é o que sobra da imagem depois de tirar as outras.
 # ---------------------------------------------------------------------------
 BONECOS = {
-    'lua': {
-        'arte': 'lua_pe.png',
-        # tira a sombra do chão debaixo dos pés (só fica a pele dos pés)
-        'limpar_chao': 352,
-        'corpo_ate': 268,
-        'partes': {
-            'pernaE': {'poli': [(36, 252), (104, 256), (104, 292), (101, 330), (106, 352), (108, 375), (40, 375), (46, 345), (42, 300)],
-                       'giro': (72, 262), 'z': -2, 'corte_corpo': 262},
-            'pernaD': {'poli': [(96, 256), (142, 246), (162, 290), (180, 330), (184, 375), (136, 375), (136, 350), (112, 345), (103, 318), (100, 292)],
-                       'giro': (116, 262), 'z': -1, 'corte_corpo': 262},
-            'bracoE': {'poli': [(2, 28), (42, 26), (44, 70), (44, 110), (46, 140), (60, 160), (64, 174), (44, 186), (24, 176), (10, 142), (2, 100)],
-                       'giro': (46, 166), 'z': 2, 'sem_cabelo': True},
-            'bracoD': {'poli': [(166, 44), (214, 50), (214, 100), (194, 126), (164, 150), (144, 176), (116, 180), (110, 156), (124, 134), (148, 110), (168, 88)],
-                       'giro': (124, 166), 'z': 1, 'sem_cabelo': True},
-        },
-        # cabelo que estava escondido atrás dos braços
-        'encher': [
-            [(126, 30), (205, 28), (232, 64), (238, 126), (226, 182), (176, 196), (146, 176), (136, 150), (134, 110)],
-            # entre o pescoço e o cabelo (sempre enche)
-            ([(124, 92), (150, 80), (160, 120), (146, 150), (122, 138)], True),
-        ],
-        # ombros (onde antes saíam os braços levantados): tecido do pijama
-        'tecido': [
-            [(104, 150), (122, 134), (144, 146), (152, 172), (128, 184), (106, 176)],
-            [(36, 152), (56, 144), (66, 172), (48, 186), (34, 178)],
-        ],
-        # restinhos de cachos que ficavam em volta do braço esquerdo
-        'apagar': [[(0, 88), (40, 88), (40, 210), (0, 210)]],
-    },
     'faisca': {
         'arte': 'faisca_voa.png',
         'partes': {

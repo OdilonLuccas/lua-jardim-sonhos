@@ -7,8 +7,7 @@
   const PARTES = window.PARTES || {};
   const IMG = {};
   let total = 0, prontas = 0;
-  const RAD = Math.PI / 180;
-
+  
   function carregar(base) {
     Object.keys(PARTES).forEach(nome => {
       Object.keys(PARTES[nome].partes).forEach(p => {
@@ -24,13 +23,12 @@
 
   // Esqueleto: quem é filho de quem (o filho acompanha o movimento do pai)
   const PAI = {
-    lua: { bracoE: 'corpo', bracoD: 'corpo' },
     faisca: { asaF: 'corpo', asaT: 'corpo' },
     mosgo: { cabeca: 'corpo', bengala: 'corpo' },
     triluz: { cabeca: 'corpo', cauda: 'corpo' },
   };
   // onde fica o "chão" (pés) e o centro de cada boneco, na imagem de origem
-  const PES = { lua: [112, 372], faisca: [110, 212], triluz: [130, 150], triluz_s: [110, 227], mosgo: [200, 314] };
+  const PES = { faisca: [110, 212], triluz: [130, 150], triluz_s: [110, 227], mosgo: [200, 314] };
 
   const ordem = {};
   function partesEmOrdem(nome) {
@@ -124,89 +122,6 @@
   }
 
   // ------------------------------------------------------------------
-  // Poses da Lua
-  //   Na arte original ela está se espreguiçando (braços para cima).
-  //   Ângulos são o quanto cada parte gira a partir da arte.
-  // ------------------------------------------------------------------
-  const LUA_BAIXO = { bracoE: -158 * RAD, bracoD: 136 * RAD, pernaE: 0, pernaD: 17 * RAD };
-
-  function poseLua(est, t, info) {
-    info = info || {};
-    const B = LUA_BAIXO;
-    const sin = Math.sin;
-    switch (est) {
-      case 'parada': {
-        const r = sin(t * 2.2);
-        return {
-          corpo: { dy: r * 1.2, rot: sin(t * 1.1) * 0.015, sy: 1 + r * 0.008 },
-          a: { bracoE: B.bracoE + 0.06 + r * 0.04, bracoD: B.bracoD - 0.06 - r * 0.04, pernaE: 0.02, pernaD: B.pernaD - 0.02 },
-        };
-      }
-      case 'anda': {
-        // passo: fase do ciclo (radianos). k: 0 = andando devagar, 1 = correndo
-        const p = info.passo || 0, k = info.k || 1;
-        const pe = sin(p), sobe = Math.abs(Math.cos(p));
-        const ab = 0.45 + 0.25 * k;   // abertura das pernas
-        const bb = 0.55 + 0.35 * k;   // balanço dos braços
-        return {
-          rot: -0.07 * k,                       // inclina para a frente
-          dy: -sobe * (2 + 3 * k),
-          corpo: { dy: sobe * 1.5, rot: pe * 0.03 },
-          a: {
-            pernaE: pe * ab - 0.04,
-            pernaD: B.pernaD - pe * ab + 0.04,
-            bracoE: B.bracoE + 0.15 - pe * bb,
-            bracoD: B.bracoD - 0.15 - pe * bb,
-          },
-        };
-      }
-      case 'pulo': // subindo: braços para cima (como na arte!), pernas encolhidas
-        return {
-          corpo: { dy: -2 },
-          a: { bracoE: -0.15, bracoD: 0.12, pernaE: 0.55, pernaD: B.pernaD - 0.6 },
-          e: { pernaE: [1, 0.86], pernaD: [1, 0.86] },
-        };
-      case 'cai': { // caindo: braços abertos, pernas soltas
-        const w = sin(t * 9) * 0.08;
-        return {
-          a: { bracoE: -52 * RAD + w, bracoD: 40 * RAD - w, pernaE: -0.22 + w, pernaD: B.pernaD + 0.3 - w },
-        };
-      }
-      case 'flutua': { // flutuando: braços abanando devagar, como asas
-        const w = sin(t * 7);
-        return {
-          dy: sin(t * 3) * 2,
-          corpo: { rot: sin(t * 3) * 0.03 },
-          a: { bracoE: -40 * RAD + w * 0.35, bracoD: 30 * RAD - w * 0.35, pernaE: 0.18 + sin(t * 3.5) * 0.12, pernaD: B.pernaD - 0.1 - sin(t * 3.5) * 0.12 },
-        };
-      }
-      case 'aponta': { // braço da frente apontando para cima/frente
-        const r = sin(t * 3);
-        return {
-          corpo: { rot: -0.04, dy: r * 0.8 },
-          a: { bracoE: -40 * RAD + r * 0.05, bracoD: B.bracoD - 0.05, pernaE: 0, pernaD: B.pernaD },
-        };
-      }
-      case 'acorda': { // espreguiçando (a pose da arte), k vai de 0 a 1
-        const k = info.k || 0;
-        const w = sin(k * Math.PI * 3) * 0.12 * (1 - k);
-        return {
-          corpo: { dy: -3 * sin(k * Math.PI), sy: 1 + 0.03 * sin(k * Math.PI) },
-          a: { bracoE: w, bracoD: -w, pernaE: 0, pernaD: 0 },
-        };
-      }
-      case 'feliz': { // pulinhos de alegria com os braços para cima
-        const p = Math.abs(sin(t * 6));
-        return {
-          dy: -p * 10,
-          a: { bracoE: -0.1 - p * 0.2, bracoD: 0.1 + p * 0.2, pernaE: 0.2 * p, pernaD: B.pernaD - 0.2 * p },
-        };
-      }
-    }
-    return {};
-  }
-
-  // ------------------------------------------------------------------
   // Faísca: asas batendo, bracinhos e antenas balançando
   // ------------------------------------------------------------------
   function poseFaisca(est, t) {
@@ -265,8 +180,8 @@
     return { corpo: { sy: 1 + sin(t * 1.6) * 0.01 }, a: { cabeca: sin(t * 1.2) * 0.05 } };
   }
 
-  const POSES = { lua: poseLua, faisca: poseFaisca, triluz: poseTriluz, triluz_s: poseTriluz, mosgo: poseMosgo };
-  function pose(nome, est, t, info) { return (POSES[nome] || poseLua)(est, t, info); }
+  const POSES = { faisca: poseFaisca, triluz: poseTriluz, triluz_s: poseTriluz, mosgo: poseMosgo };
+  function pose(nome, est, t, info) { return POSES[nome] ? POSES[nome](est, t, info) : {}; }
 
   window.Bonecos = {
     pose,
@@ -275,6 +190,5 @@
     total: () => total,
     desenhar,
     misturar,
-    poseLua,
   };
 })();
