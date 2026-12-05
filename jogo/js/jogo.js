@@ -765,7 +765,7 @@
       const k = Math.min(1, 1 - L.acordaT / 1.1);      // espreguiça: estica e volta
       sy = 1 + Math.sin(k * Math.PI) * 0.06; sx = 1 - Math.sin(k * Math.PI) * 0.03;
     } else if (L.aponta > 0 && L.chao) {
-      q = 7; sy = 1.02;
+      q = -1;   // usando a magia: a arte dela apontando (olha para a esquerda)
     } else if (L.chao) {
       if (Math.abs(L.vx) > 20) {
         q = 1 + Math.floor(L.passo / TAU * 6) % 6;
@@ -779,7 +779,8 @@
       else if (L.vy < 0) { q = 3; if (L.vy < -200) { sy = 1.04; sx = 0.97; } }
       else q = 5;
     }
-    desenharQuadro('lua_anda', q, L.x, L.y + 3 + dy, ALT, { virar, rot, sx, sy });
+    if (q < 0) desenharImg('lua_aponta', L.x, L.y + 6, 112, { virar: L.dir > 0 });
+    else desenharQuadro('lua_anda', q, L.x, L.y + 3 + dy, ALT, { virar, rot, sx, sy });
     // presentes que a Lua já ganhou aparecem nela
     const temCoroa = completou(2) || J.F.id > 2;
     if (temCoroa && !(L.aponta > 0 && L.chao)) Arte.presente(c, 'coroa', L.x + L.dir * 4, L.y - 112, t, 0.28);
