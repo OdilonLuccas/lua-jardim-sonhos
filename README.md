@@ -76,7 +76,7 @@ Ao fim de cada fase a Lua ganha um presente (uma luzinha, uma coroa de flores, u
 
 ## 🎨 Direção Artística
 
-- **Personagens:** recortados das folhas de arte originais (pasta `assets/sprites/`) e **animados**: a Lua anda, pula, flutua e aponta; a Faísca bate as asas; o Mosgo caminha, ri e respira dormindo; a Triluz corre, abana o rabo e dorme; as Sementinhas pulam de alegria
+- **Personagens:** recortados das folhas de arte originais (pasta `assets/sprites/`) e montados como **bonecos articulados** (braços, pernas, asas, cabeça e cauda giram nas juntas, de forma suave): a Lua fica de pé com os braços para baixo, corre balançando os braços, pula com os braços para cima, abre os braços quando cai, "nada" no ar quando flutua e aponta; a Faísca bate as asas e acena; o Mosgo dá passos de tartaruga e balança a cabeça; a Triluz galopa olhando para onde vai e inclina a cabeça sentada; as Sementinhas dão pulinhos de alegria
 - **Cenários:** chão com textura pintada, grama, arbustos floridos, samambaias, lavandas, margaridas, cogumelos, taboas e sininhos brilhantes que balançam com o vento (e quando a Lua passa)
 - **Paleta:** Lavanda · Pêssego · Dourado suave · Verde menta
 - **Música:** caixinha de música gerada na hora (escala pentatônica — sempre suave), uma para cada fase
@@ -93,17 +93,18 @@ lua-jardim-sonhos/
 │   ├── js/
 │   │   ├── jogo.js                 # Motor: física, personagens, cenas, controles
 │   │   ├── natureza.js             # Terra, grama e plantas que balançam
-│   │   ├── anim.js                 # Dados das animações (gerado)
+│   │   ├── bonecos.js              # Bonecos articulados e as poses de cada personagem
+│   │   ├── partes.js               # Onde fica cada parte e cada junta (gerado)
 │   │   ├── fases.js                # Desenho das 4 fases (fácil de editar!)
 │   │   ├── arte.js                 # Cenários, flores, sementinhas, lanternas...
 │   │   └── audio.js                # Música e efeitos sonoros
-│   └── img/                        # Personagens recortados, capa, mapa e anim/ (quadros de animação)
-├── ferramentas/animar.py           # Gera as animações a partir das artes
+│   └── img/                        # Personagens recortados, capa, mapa e partes/ (pedaços dos bonecos)
+├── ferramentas/recortar_partes.py  # Corta os personagens em partes (braços, pernas, asas...)
 ├── assets/sprites/                 # Artes originais
 └── Lua e o Jardim dos Sonhos.json  # Projeto antigo do GDevelop (rascunho inicial)
 ```
 
-As animações são geradas por `ferramentas/animar.py` (precisa de Python com `pillow`, `numpy`, `scipy` e `scikit-image`): cada personagem tem pontos de controle (pés, mãos, asas, cauda...) que se movem quadro a quadro, deformando a arte original. Para ajustar um movimento, mude os números e rode `python3 ferramentas/animar.py`.
+Os personagens são cortados em partes por `ferramentas/recortar_partes.py` (precisa de Python com `pillow`, `numpy` e `opencv-python-headless`): cada parte tem um polígono e uma junta. Os movimentos ficam em `jogo/js/bonecos.js`, cada pose é só uma lista de ângulos (por exemplo, `bracoE` e `pernaD` da Lua), fácil de ajustar. Se mudar os recortes, rode `python3 ferramentas/recortar_partes.py`.
 
 Quer mudar alguma coisa? Em `jogo/js/fases.js` cada fase é uma lista simples de chão, plataformas, flores e sementinhas com posições `x, y`. A frase final do jogo fica em `jogo/js/jogo.js` (procure por "Feito com todo amor").
 

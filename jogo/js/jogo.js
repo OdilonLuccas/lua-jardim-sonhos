@@ -22,9 +22,10 @@
   // ------------------------------------------------------------------
   // Imagens
   // ------------------------------------------------------------------
-  const NOMES_IMG = ['capa.jpg', 'mapa.jpg', 'lua_pe.png', 'lua_aponta.png', 'lua_abraco.png', 'lua_dorme.png',
-    'faisca_voa.png', 'mosgo_anda.png', 'mosgo_feliz.png', 'mosgo_dorme.png',
-    'triluz_corre.png', 'triluz_senta.png', 'triluz_dorme.png', 'semente_vaso.png'];
+  // (Lua andando, Faísca, Mosgo andando e Triluz são bonecos articulados: veja bonecos.js)
+  const NOMES_IMG = ['capa.jpg', 'mapa.jpg', 'lua_aponta.png', 'lua_abraco.png', 'lua_dorme.png',
+    'mosgo_feliz.png', 'mosgo_dorme.png', 'triluz_dorme.png', 'semente_vaso.png',
+    'semente_folha.png', 'semente_pedra.png', 'semente_tronco.png'];
   const IMG = {};
   let carregadas = 0;
   const BASE = (document.currentScript && document.currentScript.dataset.base) || 'jogo/img/';
@@ -35,44 +36,13 @@
     IMG[n.replace(/\.(png|jpg)$/, '')] = im;
   });
 
-  // folhas de animação geradas por ferramentas/animar.py
-  const ANIM = window.ANIM || {};
-  const ANIM_IMG = {};
-  Object.keys(ANIM).forEach(k => {
-    const im = new Image();
-    im.onload = im.onerror = () => { carregadas++; };
-    im.src = BASE + ANIM[k].arquivo;
-    ANIM_IMG[k] = im;
-  });
-  const TOTAL_IMG = NOMES_IMG.length + Object.keys(ANIM).length;
-  // imagem parada -> [folha de animação, animação padrão, quadros por segundo]
-  const ANIMADA = {
-    lua_pe: ['lua', 'parada', 6], lua_aponta: ['lua_aponta', 'aponta', 12], lua_dorme: ['lua_dorme', 'dorme', 4],
-    lua_abraco: ['lua_abraco', 'abraco', 5], faisca_voa: ['faisca', 'voa', 16], mosgo_anda: ['mosgo', 'anda', 7],
-    mosgo_feliz: ['mosgo_feliz', 'feliz', 7], mosgo_dorme: ['mosgo_dorme', 'dorme', 3], triluz_corre: ['triluz', 'corre', 12],
-    triluz_senta: ['triluz_senta', 'senta', 6], triluz_dorme: ['triluz_dorme', 'dorme', 3],
-    semente_folha: ['semente_folha', 'pula', 6], semente_pedra: ['semente_pedra', 'pula', 6], semente_tronco: ['semente_tronco', 'pula', 6],
-  };
+  // bonecos articulados (partes geradas por ferramentas/recortar_partes.py)
+  const TOTAL_IMG = NOMES_IMG.length + Bonecos.carregar(BASE);
+  const imagensProntas = () => carregadas + Bonecos.prontas();
 
   function desenharImg(nome, x, y, altura, opts) {
-    // desenha a imagem com os pés (base) em x,y — animada quando existe animação
+    // desenha a imagem com os pés (base) em x,y
     opts = opts || {};
-    const an = ANIMADA[nome];
-    if (an && ANIM[an[0]] && ANIM_IMG[an[0]].width) {
-      const m = ANIM[an[0]], a = m.anims[opts.anim || an[1]];
-      const q = opts.q !== undefined ? opts.q : (tempo + (opts.fase || 0)) * (opts.fps || an[2]);
-      const k = a.ini + ((Math.floor(q) % a.n) + a.n) % a.n;
-      const sc = altura / m.origH, padO = m.pad / m.escala;
-      const dw = m.w / m.escala * sc, dh = m.h / m.escala * sc;
-      c.save();
-      c.translate(x, y);
-      if (opts.rot) c.rotate(opts.rot);
-      c.scale((opts.virar ? -1 : 1) * (opts.sx || 1), opts.sy || 1);
-      if (opts.alfa !== undefined) c.globalAlpha = opts.alfa;
-      c.drawImage(ANIM_IMG[an[0]], k * m.w, 0, m.w, m.h, -dw / 2, -(padO + m.origH) * sc, dw, dh);
-      c.restore();
-      return;
-    }
     const im = IMG[nome];
     if (!im || !im.width) return;
     const s = altura / im.height;
@@ -84,6 +54,26 @@
     if (opts.alfa !== undefined) c.globalAlpha = opts.alfa;
     c.drawImage(im, -w / 2, -altura, w, altura);
     c.restore();
+  }
+
+  // desenha um boneco articulado; 'dono' guarda a pose atual para as trocas serem suaves
+  function boneco(nome, est, x, y, altura, opts, dono, info) {
+    opts = opts || {};
+    const alvo = Bonecos.pose(nome, est, tempo + (opts.fase || 0), info);
+    let pose = alvo;
+    if (dono) {
+      if (!dono._pose || dono._pn !== nome) dono._pose = JSON.parse(JSON.stringify(alvo));
+      else Bonecos.misturar(dono._pose, alvo, 1 - Math.exp(-Math.max(0, Math.min(0.1, tempo - dono._pt)) * (opts.suave || 16)));
+      dono._pt = tempo; dono._pn = nome;
+      pose = dono._pose;
+    }
+    if (opts.rot || opts.sx || opts.sy || opts.dy) {
+      pose = Object.assign({}, pose, {
+        rot: (pose.rot || 0) + (opts.rot || 0), sx: (pose.sx || 1) * (opts.sx || 1),
+        sy: (pose.sy || 1) * (opts.sy || 1), dy: (pose.dy || 0) + (opts.dy || 0),
+      });
+    }
+    Bonecos.desenhar(c, nome, x, y, altura, pose, opts);
   }
 
   // ------------------------------------------------------------------
@@ -723,12 +713,19 @@
 
   const SEM_ALT = { semente_folha: [74, 0.36], semente_pedra: [56, 0.25], semente_tronco: [72, 0.45] };
   function desenharSemente(s, t, dy, alfa) {
-    const [alt, cx] = SEM_ALT[s.var], m = ANIM[s.var];
-    const w = m ? m.origW * alt / m.origH : 0;
+    const [alt, cx] = SEM_ALT[s.var], im = IMG[s.var];
+    const w = im && im.height ? im.width * alt / im.height : 0;
     const flutua = s.base === null;
-    const by = (flutua ? s.y + 34 + Math.sin(t * 2 + s.x) * 6 : s.base + 3) + dy;
+    let by = (flutua ? s.y + 34 + Math.sin(t * 2 + s.x) * 6 : s.base + 3) + dy;
+    // pulinhos de alegria (suaves): sobe, estica, cai e amassa um pouquinho
+    let sx = 1, sy = 1;
+    if (!flutua) {
+      const f = (t * 0.8 + s.i * 0.37) % 1;
+      if (f < 0.4) { const k = Math.sin(f / 0.4 * Math.PI); by -= k * 12; sy = 1 + k * 0.05; sx = 1 - k * 0.04; }
+      else if (f < 0.55) { const k = Math.sin((f - 0.4) / 0.15 * Math.PI); sy = 1 - k * 0.08; sx = 1 + k * 0.07; }
+    }
     Arte.halo(c, s.x, by - alt * 0.55, 70, 'rgba(255,240,180,0.9)', 0.35 * alfa);
-    desenharImg(s.var, s.x + (0.5 - cx) * w, by, alt, { alfa, fase: s.i * 0.37, rot: flutua ? Math.sin(t * 1.6 + s.x) * 0.06 : 0 });
+    desenharImg(s.var, s.x + (0.5 - cx) * w, by, alt, { alfa, sx, sy, rot: flutua ? Math.sin(t * 1.6 + s.x) * 0.06 : 0 });
   }
 
   function desenharLua(L, t) {
@@ -744,25 +741,24 @@
       c.font = 'bold 22px Georgia'; c.fillText('z', L.x + 40, L.y - 80 - (t * 12 % 16)); c.font = 'bold 16px Georgia'; c.fillText('z', L.x + 56, L.y - 100 - (t * 9 % 12));
       return;
     }
+    // a arte da Lua olha para a esquerda: vira quando ela vai para a direita
+    const virar = L.dir > 0;
     if (L.estado === 'acordando') {
-      const k = 1 - L.acordaT / 1.1;
-      desenharImg('lua_pe', L.x, L.y + 6, 126, { anim: 'flutua', fps: 10, sy: 0.85 + 0.15 * Math.min(1, k * 2), rot: Math.sin(k * 12) * 0.05 });
-      return;
-    }
-    if (L.aponta > 0 && L.chao) {
-      desenharImg('lua_aponta', L.x, L.y + 6, 112, { virar: L.dir > 0 });
+      boneco('lua', 'acorda', L.x, L.y + 6, 126, { virar }, L, { k: Math.min(1, 1 - L.acordaT / 1.1) });
+    } else if (L.aponta > 0 && L.chao) {
+      boneco('lua', 'aponta', L.x, L.y + 6, 126, { virar }, L);
     } else {
-      let rot = 0, sx = 1, sy = 1, bob = 0, anim = 'parada', q;
+      let est = 'parada', rot = 0, sx = 1, sy = 1, info;
       if (L.chao) {
-        if (Math.abs(L.vx) > 20) { anim = 'anda'; q = L.passo / TAU * 8; bob = Math.abs(Math.sin(L.passo)) * 2; rot = Math.sin(L.passo) * 0.03; }
+        if (Math.abs(L.vx) > 20) { est = 'anda'; info = { passo: L.passo, k: Math.min(1, Math.abs(L.vx) / 250) }; }
         if (L.pouso > 0) { sy = 1 - L.pouso * 0.8; sx = 1 + L.pouso * 0.6; }
       } else {
-        rot = Math.max(-0.12, Math.min(0.12, L.vx / 2200));
-        if (L.flutuando) { anim = 'flutua'; rot += Math.sin(t * 5) * 0.04; }
-        else if (L.vy < 0) { anim = 'pulo'; if (L.vy < -200) { sy = 1.05; sx = 0.96; } }
-        else anim = 'cai';
+        rot = Math.max(-0.1, Math.min(0.1, L.vx / 2600));
+        if (L.flutuando) est = 'flutua';
+        else if (L.vy < 0) { est = 'pulo'; if (L.vy < -200) { sy = 1.04; sx = 0.97; } }
+        else est = 'cai';
       }
-      desenharImg('lua_pe', L.x, L.y + 6 - bob, 126, { virar: L.dir < 0, rot, sx, sy, anim, q, fps: anim === 'flutua' ? 10 : 6 });
+      boneco('lua', est, L.x, L.y + 6, 126, { virar, rot, sx, sy }, L, info);
     }
     // presentes que a Lua já ganhou aparecem nela
     const temCoroa = completou(2) || J.F.id > 2;
@@ -773,7 +769,7 @@
   function desenharFaisca(t) {
     const fa = J.faisca;
     if (fa.dorme) {
-      desenharImg('faisca_voa', fa.x, fa.y + 32, 70, { rot: Math.sin(t) * 0.05, q: 0, sy: 1 + Math.sin(t * 1.5) * 0.03 });
+      boneco('faisca', 'dorme', fa.x, fa.y + 32, 70, { rot: Math.sin(t) * 0.05 }, fa);
       Arte.halo(c, fa.x, fa.y, 80, 'rgba(255,240,160,0.9)', 0.3 + Math.sin(t * 2) * 0.1);
       c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = 'bold 20px Georgia';
       c.fillText('z', fa.x + 30, fa.y - 40 - (t * 12 % 16));
@@ -781,7 +777,7 @@
     }
     Arte.halo(c, fa.x, fa.y + 10, 110, 'rgba(255,240,150,0.95)', 0.5 + Math.sin(t * 4) * 0.08);
     const virar = (J.lua.x < fa.x);
-    desenharImg('faisca_voa', fa.x, fa.y + 38, 76, { virar, rot: Math.sin(t * 3) * 0.06 });
+    boneco('faisca', 'voa', fa.x, fa.y + 38, 76, { virar, rot: Math.sin(t * 1.3) * 0.05 }, fa);
   }
 
   function desenharNpc(n, t) {
@@ -797,18 +793,24 @@
         const r = n.rio;
         const k = Math.max(0, Math.min(1, (n.x - 1950) / (r.a - 1950)));
         const yb = n.y + 10 + k * (r.topo - 20 + 190 - (n.y + 10));
-        desenharImg('mosgo_anda', n.x, yb, 175 + k * 15, { q: n.passo || 0 });
+        boneco('mosgo', 'anda', n.x, yb, 175 + k * 15, {}, n, { passo: (n.passo || 0) / 8 * TAU });
       } else {
-        desenharImg('mosgo_anda', n.x, n.plat.y - 20 + 190, 190, { virar: n.dir < 0, q: n.passo || 0 });
+        const anda = n._ux !== undefined && Math.abs(n.x - n._ux) > 0.01;
+        boneco('mosgo', anda ? 'anda' : 'parado', n.x, n.plat.y - 20 + 190, 190, { virar: n.dir < 0 }, n, { passo: (n.passo || 0) / 8 * TAU });
       }
+      n._ux = n.x;
     } else if (n.quem === 'triluz') {
       Arte.halo(c, n.x, n.y - 40, 120, 'rgba(255,240,170,0.95)', 0.55);
-      if (n.enfeite) { desenharImg('triluz_senta', n.x, n.y + 4, 115, { sy: 1 + Math.sin(t * 3) * 0.02 }); return; }
+      if (n.enfeite) { boneco('triluz_s', 'senta', n.x, n.y + 4, 115, {}, n, { feliz: true }); return; }
       if (n.estado === 'dorme') {
         desenharImg('triluz_dorme', n.x, n.y + 6, 80);
         c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = 'bold 20px Georgia'; c.fillText('z', n.x + 40, n.y - 70 - (t * 12 % 16));
-      } else if (n.estado === 'corre') desenharImg('triluz_corre', n.x, n.y + 4, 72, { virar: n.dir < 0, rot: Math.sin(t * 12) * 0.05 });
-      else desenharImg('triluz_senta', n.x, n.y + 4, 105, { virar: J.lua.x < n.x, fase: n.x * 0.01 });
+      } else if (n.estado === 'corre') {
+        // a arte da Triluz olha para a esquerda: vira quando ela corre para a direita
+        n._dist = (n._dist || 0) + (n._ux !== undefined ? Math.abs(n.x - n._ux) : 0);
+        boneco('triluz', 'corre', n.x, n.y + 4, 72, { virar: n.dir > 0 }, n, { passo: n._dist / 9 });
+      } else boneco('triluz_s', 'senta', n.x, n.y + 4, 105, { virar: J.lua.x > n.x, fase: n.x * 0.01 }, n);
+      n._ux = n.x;
     }
   }
 
@@ -1026,8 +1028,8 @@
     });
     // Lua no mapa
     const n = NOS[mapaSel - 1];
-    desenharImg('lua_pe', n.x + 44, n.y + 6 - Math.abs(Math.sin(tempo * 3)) * 6, 80);
-    desenharImg('faisca_voa', n.x - 44, n.y - 30 + Math.sin(tempo * 2) * 8, 42);
+    boneco('lua', 'parada', n.x + 44, n.y + 6, 80);
+    boneco('faisca', 'voa', n.x - 44, n.y - 30 + Math.sin(tempo * 2) * 8, 42);
     // topo
     c.fillStyle = 'rgba(255,255,255,0.8)'; Arte.arredondado(c, 20, 20, 170, 50, 25); c.fill();
     Arte.semente(c, 52, 50, tempo, 0.7);
@@ -1075,8 +1077,10 @@
     }
     c.restore();
     const ent = Math.min(1, t / 0.8);
-    const quem = { faisca: ['faisca_voa', 230], mosgo: ['mosgo_feliz', 250], triluz: ['triluz_senta', 230] }[F.presente.de];
-    desenharImg(quem[0], 260 - (1 - ent) * 300, 620 + Math.sin(tempo * 2) * 6, quem[1]);
+    const qx = 260 - (1 - ent) * 300, qy = 620 + Math.sin(tempo * 2) * 6;
+    if (F.presente.de === 'faisca') boneco('faisca', 'voa', qx, qy, 230);
+    else if (F.presente.de === 'triluz') boneco('triluz_s', 'senta', qx, qy, 230, { virar: true }, null, { feliz: true });
+    else desenharImg('mosgo_feliz', qx, qy, 250, { sy: 1 + Math.sin(tempo * 2) * 0.015 });
     desenharImg('lua_aponta', 1020 + (1 - ent) * 300, 630, 260);
     Arte.presente(c, F.presente.tipo, W / 2, 330 + Math.sin(tempo * 2) * 12, tempo, ent);
     desenharParts();
@@ -1122,9 +1126,9 @@
     const ap = k => Math.max(0, Math.min(1, (t - k) / 1.2));
     desenharImg('mosgo_feliz', 250, 660, 220 * 1, { alfa: ap(2) });
     desenharImg('semente_vaso', 440, 665, 110, { alfa: ap(3) });
-    desenharImg('triluz_senta', 1030, 665, 190, { alfa: ap(2.5), virar: true });
+    boneco('triluz_s', 'senta', 1030, 665, 190, { alfa: ap(2.5), virar: true }, null, { feliz: true });
     Arte.halo(c, 330, 300 + Math.sin(tempo * 2) * 10, 120, 'rgba(255,240,150,0.9)', 0.5 * ap(1.5));
-    desenharImg('faisca_voa', 330, 360 + Math.sin(tempo * 2) * 10, 130, { alfa: ap(1.5) });
+    boneco('faisca', 'voa', 330, 360 + Math.sin(tempo * 2) * 10, 130, { alfa: ap(1.5) });
     Arte.halo(c, W / 2 + 10, 450, 260, 'rgba(255,235,170,0.95)', 0.5);
     desenharImg('lua_abraco', W / 2 + 40, 680, 340, { sy: 1 + Math.sin(tempo * 1.6) * 0.01 });
     desenharParts();
@@ -1165,9 +1169,9 @@
       c.fillStyle = '#fff8e8'; c.font = 'italic 32px Georgia, serif'; c.textAlign = 'center';
       c.fillText('Carregando o jardim... 🌸', W / 2, H / 2 - 20);
       c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(W / 2 - 200, H / 2 + 10, 400, 14);
-      c.fillStyle = '#ffd1e0'; c.fillRect(W / 2 - 200, H / 2 + 10, 400 * carregadas / TOTAL_IMG, 14);
+      c.fillStyle = '#ffd1e0'; c.fillRect(W / 2 - 200, H / 2 + 10, 400 * Math.min(1, imagensProntas() / TOTAL_IMG), 14);
       c.textAlign = 'left';
-      if (carregadas >= TOTAL_IMG) { cena = 'titulo'; Som.musica('titulo'); }
+      if (imagensProntas() >= TOTAL_IMG) { cena = 'titulo'; Som.musica('titulo'); }
     } else if (cena === 'titulo') {
       atualizarTitulo(); desenharTitulo();
     } else if (cena === 'mapa') {
@@ -1200,7 +1204,11 @@
   const q = new URLSearchParams(location.search);
   if (q.get('fase')) {
     const id = Math.max(1, Math.min(4, parseInt(q.get('fase'), 10) || 1));
-    const espera = setInterval(() => { if (carregadas >= TOTAL_IMG) { clearInterval(espera); iniciarFase(id); } }, 50);
+    const espera = setInterval(() => { if (imagensProntas() >= TOTAL_IMG) { clearInterval(espera); iniciarFase(id); } }, 50);
   }
-  window.__jogo = { estado: () => ({ cena, J, prog }) };
+  window.__jogo = {
+    estado: () => ({ cena, J, prog }),
+    // atalhos para testes
+    presente: id => iniciarPresente(FASES[id - 1]), final: () => iniciarFinal(), mapa: () => irMapa(),
+  };
 })();
