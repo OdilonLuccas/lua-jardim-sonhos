@@ -19,10 +19,12 @@
 
 ## 🎮 Como jogar
 
+<p align="center"><a href="https://odilonluccas.github.io/lua-jardim-sonhos/"><img src="https://img.shields.io/badge/▶_Jogar_agora-no_navegador-ff69b4?style=for-the-badge"/></a></p>
+
 **Não precisa instalar nada.** O jogo roda direto no navegador (Chrome, Edge, Safari, Firefox), no computador, tablet ou celular.
 
 - **Jeito mais fácil:** baixe o projeto (botão verde **Code → Download ZIP**), descompacte e abra o arquivo **`index.html`** com dois cliques.
-- **Para jogar no tablet/celular pelo link:** ative o GitHub Pages (Settings → Pages → *Deploy from a branch* → `main` / `/ (root)`). O jogo fica em `https://odilonluccas.github.io/lua-jardim-sonhos/`.
+- **Pelo link (computador, tablet ou celular):** [odilonluccas.github.io/lua-jardim-sonhos](https://odilonluccas.github.io/lua-jardim-sonhos/)
 
 O progresso (fases liberadas e sementinhas) fica salvo automaticamente no navegador.
 
