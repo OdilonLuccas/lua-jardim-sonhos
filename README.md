@@ -140,3 +140,11 @@ Este jogo não é um produto comercial. É um presente — criado por um pai par
 Feito com 💛 por [Odilon](https://github.com/OdilonLuccas) · Aracaju, Brasil
 
 </div>
+
+<!-- portfolio-links -->
+---
+
+### 🔗 Faz parte do meu portfólio
+Trilha **Projeto pessoal** em [odilonluccas.github.io](https://odilonluccas.github.io/#p-lua), onde mostro como meus projetos se conectam.
+
+[Portfólio](https://odilonluccas.github.io) · [LinkedIn](https://www.linkedin.com/in/odilonluccas) · [GitHub](https://github.com/OdilonLuccas)
